@@ -9,7 +9,7 @@ Automation Testing using Playwright with coding in TypeScript for Sauce Demo e-c
 <details>
 <summary>Prerequisites</summary>
 
-- Node.js (v14 or higher)
+- Node.js (v20 or higher)
 - npm or yarn
 
 </details>
@@ -122,6 +122,28 @@ playwright-typescript-framework/
 └── README.md                     # This file
 ```
 
+## Design notes
+
+**What it is.** A Playwright + TypeScript suite against the public Sauce Demo store. It shows how I structure a UI framework so it stays readable as it grows, with functional, end-to-end, visual and accessibility checks in one runner.
+
+**Key choices**
+- **Three layers.** Page objects (`pages/`) only find elements and act. Assertion classes (`assertions/`) only verify. Specs orchestrate. Keeping `expect` out of page objects means a locator change touches one file and a rule change touches another.
+- **Fixtures for wiring.** `tests/fixtures/baseTest.ts` extends Playwright's `test`, so a spec asks for `loginPage` or `cartAssertions` by name. Assertion fixtures depend on their page fixture, and Playwright builds them per test in a fresh browser context.
+- **User-facing locators first** (`getByRole`, `getByPlaceholder`), `data-test` attributes where there is no accessible name.
+- **Accessibility as a ratchet.** axe-core scans for WCAG 2.0/2.1 A and AA. Violations listed in `knownAccessibilityIssues.ts` are reported but don't fail; any new one does. That gates on regressions in an app I can't fix.
+- **Visual baselines** use `toHaveScreenshot` with animations off and a 1% pixel tolerance. Baselines are committed for macOS and Windows, and CI runs on `windows-latest` against the Windows set.
+- **Reporting.** HTML report for people, plus `results/playwright.json` uploaded for my unified-test-reporting project.
+
+**Trade-offs**
+- CI uses one worker and two retries: slower, but steadier against a shared public site.
+- The test step has `continue-on-error`, so known failures don't block the pipeline, but a real regression can't turn CI red either. The artifacts carry the signal.
+- Test users are inline in specs. Fine at this size, not at scale.
+
+**Next**
+- Fail the build again and quarantine known failures with an `@flaky` tag (the `test:stable` script already filters it).
+- Shard the three browser projects across a CI matrix.
+- Move users and products into a typed test-data module.
+
 ## Architecture
 
 ### Page Object Model (POM)
@@ -208,11 +230,11 @@ Dedicated assertion classes provide reusable validation methods:
 - Chromium (Chrome/Edge)
 - Firefox
 - WebKit (Safari)
-- Automated matrix execution in CI/CD
+- All three browsers run in CI on every push, pull request and daily schedule
 
 #### 5. **CI/CD Integration**
 - GitHub Actions workflow with Windows runner
-- Parallel test execution across browsers
+- All browser projects run in one job, with one worker on CI
 - Automatic artifact collection (reports, screenshots, traces)
 - Retry strategy for flaky test resilience
 
@@ -345,14 +367,14 @@ test('example test without fixtures', async ({ page }) => {
 | CI/CD | GitHub Actions | Latest |
 | Accessibility | @axe-core/playwright | 4.11.0 |
 | Version Control | Git + GitHub | - |
-| Runtime | Node.js | 18+ |
+| Runtime | Node.js | 20+ |
 
 ## Key Features
 
 ✅ **Modern Patterns**: Page Object Model, Custom Fixtures, Assertion Classes  
 ✅ **Accessibility Testing**: WCAG 2.1 Level A & AA compliance validation with axe-core  
 ✅ **Visual Regression**: Automated screenshot comparison with configurable thresholds  
-✅ **CI/CD Integration**: GitHub Actions with cross-browser matrix execution  
+✅ **CI/CD Integration**: GitHub Actions running Chromium, Firefox and WebKit  
 ✅ **TypeScript**: Fully typed with strict configuration for type safety  
 ✅ **Comprehensive Reporting**: HTML reports with screenshots, traces, and accessibility findings  
 ✅ **Cross-Browser Support**: Chromium, Firefox, WebKit with parallel execution  
